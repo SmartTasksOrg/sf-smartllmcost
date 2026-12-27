@@ -1,160 +1,81 @@
-# SmartLLMCost
+# sf-smartllmcost — per-call LLM cost attribution — stop the surprise bill
 
-**The live true-cost calculator for LLMs — apples-to-apples cost & performance.**
+**Price every model call in tokens-to-dollars, compare endpoints, and see where the spend goes.**
 
-What does a model *actually* cost to do your job? SmartLLMCost runs identical task-packs across any model and reports **dollars per _successful_ task** (counting failed attempts), with consistent latency, throughput, and token accounting. Runs identical task-packs across
-any model and reports the number that actually matters: **dollars per _successful_ task**,
-alongside latency percentiles, throughput, and tokens/sec — reproducibly.
-
-## Why
-Per-token price doesn't predict the bill (tokenizers differ per model), latency is
-reported inconsistently, and a cheap model that fails a task isn't cheap. SmartLLMCost
-measures time and tokens the same way for every model and pairs cost with success.
-
-## Install
-
-```bash
-python -m pip install sf-smartllmcost
-sf-smartllmcost presets
+```
+pip install sf-smartllmcost        # one command · imports out of the box
 ```
 
-Every file of `sf-smartllmcost` on PyPI is built and published by this repository's release
-workflow (`.github/workflows/release.yml`, PyPI trusted publishing) and carries a
-provenance attestation that names this repository and that workflow; PyPI shows
-it under "Verified details". The same workflow records a GitHub attestation for
-the same files, which you can check with
-`gh attestation verify <file> --repo SmartTasksOrg/sf-smartllmcost`. A release file without
-that provenance is not ours, and neither is a package called `smartllmcost` (without
-`sf-`) on any registry.
+Keywords: LLM cost tracking · token cost calculator · AI spend attribution · model cost comparison · FinOps for AI · inference cost · per-call pricing · self-hosted vs API cost.
 
-Version 0.1.0 (published 2026-10-09) is the first release under this name.
+🏛 **Maps to:** NIST AI RMF MEASURE · FinOps · ISO 42001 — supporting technical controls + audit evidence, **not** a compliance product (see COMPLIANCE-CROSSWALK.md; not legal advice).
 
-To install from a clone instead (Python 3.9 or later):
+---
 
-```bash
-git clone https://github.com/SmartTasksOrg/sf-smartllmcost
-cd sf-smartllmcost
-python -m venv .venv
-. .venv/bin/activate          # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install .
-sf-smartllmcost presets
+## 🔎 Symptoms you may be seeing
+
+- You got a **surprise LLM bill** and can't attribute it to calls, agents or endpoints.
+- You can't **compare the cost** of one model/endpoint vs another on the same work.
+- Spend is **invisible until the invoice** arrives.
+- You can't tell when **self-hosting** would beat per-token API pricing.
+
+## 👥 Who this is for
+
+FinOps, platform owners, and anyone accountable for AI spend across models and endpoints.
+
+## ⚠️  The problem
+
+Token counts don't feel like money until the invoice. Pricing each call — and comparing a hosted API against self-hosting on the same load — turns spend from a surprise into a decision.
+
+## 🔥  The risk
+
+| if this happens … | area | unchecked |
+|---|---|:--:|
+| unattributed spend | FinOps | ✕ surprise bill |
+| no endpoint comparison | cost control | ✕ guesswork |
+| self-host vs API unclear | architecture | ✕ unmodeled |
+
+## ✅  The solution
+
+```python
+from sf_smartllmcost.pricing import token_cost, load_pricing
+snap = load_pricing()
+token_cost("openai:gpt-4o", 100_000, 20_000, snapshot=snap)   # -> 0.45  (hosted API)
+token_cost("self-hosted",   100_000, 20_000, snapshot=snap)   # -> 0.00  (your own GPUs)
 ```
 
-## Status
+## 🔌  Snaps into your stack
 
-- **Version 0.1.0, experimental.** A command-line benchmark that measures cost per successful task across LLM providers, with 31 unit tests.
-- **Published:** PyPI `sf-smartllmcost` (see Install). Nothing else is published.
-- **Tested:** the 31 tests in `tests/` on Python 3.12, Linux, on every push to master and every pull request (`.github/workflows/ci.yml`). The tests make no calls to provider APIs.
-- **Not tested:** Windows and macOS; the provider adapters against live provider APIs; Python versions other than 3.12.
-- **Ports:** The Go port in `ports/go` has its own tests (`go test ./...`, run by hand, not in CI); the other ports in `ports/` have no automated check against the Python reference. None is published on a registry.
-- **Security review:** none independent. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+| you have | the one line |
+|---|---|
+| a model + token counts | `token_cost(model_id, in, out, snapshot=…)` |
+| a price snapshot | `load_pricing()` |
+| self-host economics | `self_hosted_cost(...)` / `amortized_gpu_hour(...)` |
+| provenance of a price | `pricing_provenance(...)` |
 
-## Quickstart
-After installing (above):
+## ▶  Reproduce *your* symptom in 60 seconds
 
-```bash
-# run your own task-pack against a model
-sf-smartllmcost run examples/example-taskpack.json --preset openai --model gpt-4o --stream -o report.json  # --stream measures real TTFT
-# self-hosted (LM Studio / vLLM / Ollama / llama.cpp)
-sf-smartllmcost run taskpack.json --preset lmstudio --model gpt-oss --host 192.168.1.10 --port 1234 \
-  --self-hosted-gpu-hour 0.96 -o local.json
-# check a task-pack before a long run; list providers
-sf-smartllmcost validate taskpack.json
-sf-smartllmcost presets
-# compare several runs, cheapest-$/success first
-sf-smartllmcost compare report.json local.json --format table
-# build a traffic-light dashboard from run reports
-sf-smartllmcost dashboard report.json local.json --max-cost 0.05 -o dashboard.html
-# build a defensible $/GPU-hour for self-hosted cost
-sf-smartllmcost gpu-hour --capex 20000 --watts 700 --pue 1.5 --kwh-price 0.12
+```
+python -m pytest tests/test_symptoms.py -q
+python tests/test_symptoms.py
 ```
 
-## What it measures
-`$ per successful task` · `$ per 1k successful` · success rate · latency p50/p95/p99 ·
-output tokens/sec · throughput · native input/output tokens · failure breakdown
-(budget-exhaustion vs wrong-answer vs harness-error).
+## 🔬  Proof
 
-## Structure
-- `src/sf_smartllmcost/` — measurement core, pricing, provider adapters, harness runner, CLI.
-- `ports/` — Node + Go reimplementations of the core (identical results).
-- `integrations/` — an example GitHub Actions workflow (`integrations/github-action/cost-gate.example.yml`), langchain/n8n/flowise, Prometheus export.
-- `examples/` — a runnable task-pack.
-- Docs: `docs/METHODOLOGY.md`.
-
-## Providers
-OpenAI-compatible (OpenAI, LM Studio, vLLM, Ollama, llama.cpp) + Anthropic, via presets. Both support `--stream` for real TTFT.
-
-## Harnesses
-Native task-pack format (your own jobs) today; adapters for lm-evaluation-harness / HELM /
-SWE-bench convert their tasks into the same shape so the cost/timing math is identical.
-
-Apache-2.0.
-
-## Part of the Smart* family
-
-<!-- smart-family:start -->
-<!-- generated by fleet-docs from family.json; change family.json, not this block -->
-
-18 open-source tools by SmartTasks Lab, each standalone, plus the [IAIso standard](https://github.com/SmartTasksOrg/IAISO). Every tool is on PyPI under its `sf-` name; a package without the `sf-` prefix is not ours.
-
-| Tool | IAIso | What it does |
-|---|---|---|
-| [SmartPangolin](https://github.com/SmartTasksOrg/sf-smartpangolin) | §1 · Secure Sharing | Scan before you share. Stop leaking secrets into AI models, agents, and tools. |
-| [SmartCheck](https://github.com/SmartTasksOrg/sf-smartcheck) | §2 · Verification | Check before you sign off. Catch the AI when it's confidently wrong. |
-| [SmartSeal](https://github.com/SmartTasksOrg/sf-smartseal) | §3 · Provenance | Seal what you ship. A signed receipt so anyone can verify what they received. |
-| [SmartPrompt](https://github.com/SmartTasksOrg/sf-smartprompt) | §4 · Context | Lint before you send. Bad prompt in, bad work out — and it's your name on it. |
-| [SmartRoute](https://github.com/SmartTasksOrg/sf-smartroute) | §5 · Orchestration | Route only what you trust. Gate agents and tools with trust scores and guardrails. |
-| [SmartMoat](https://github.com/SmartTasksOrg/sf-smartmoat) | §6 · Workforce | Know your moat. Score the tasks AI can't easily take — and widen them. |
-| [SmartStandard](https://github.com/SmartTasksOrg/sf-smartstandard) | §7 · Standards | Standardize before you scale. One shared, auditable convention for AI-assisted work. |
-| [SmartSim](https://github.com/SmartTasksOrg/sf-smartsim) | §8 · Foresight | Simulate before it hits you. See your role's task-by-task collapse sequence. |
-| [SmartFeed](https://github.com/SmartTasksOrg/sf-smartfeed) | §9 · Awareness | Distill the firehose. A tight brief of only what moves your work. |
-| [SmartFabric](https://github.com/SmartTasksOrg/sf-smartfabric) | §0 · Fabric | IAIso Fabric Protocol (IFP) — carry & enforce IAIso containment across a fleet of governed AI nodes. |
-| [SmartDelegate](https://github.com/SmartTasksOrg/sf-smartdelegate) | §10 · Delegation (working label) | Delegate, don't hand over the keys. An agent never holds more than the human's role for the task: IAM for LLM agents. |
-| [SmartPolicyTranslator](https://github.com/SmartTasksOrg/sf-smartpolicytranslator) | writes IAIso policy files | Translate natural-language regulation into REAL, schema-conformant IAIso policy files. |
-| [SmartAgency](https://github.com/SmartTasksOrg/sf-smartagency) | — | Signed contracts that say what an AI agent may do, a ledger to suspend and revoke them, and a monitor that enforces them on every action, with SmartFabric pressure limits. |
-| [SmartGate](https://github.com/SmartTasksOrg/sf-smartgate) | — | Decision friction and a human override for AI agents: score each action, ask a person before risky ones, kill any action or agent with one logged call. |
-| [SmartSwitch](https://github.com/SmartTasksOrg/sf-smartswitch) | — | A quorum kill switch for AI agent fleets: no single keyholder can halt the fleet or block a halt; every agent verifies the signatures itself and stops when cut off. |
-| [SmartWatch](https://github.com/SmartTasksOrg/sf-smartwatch) | — | Coupling-density monitor for multi-agent systems: measures how densely agents talk to each other, raises graded alerts, and proposes or issues resets before coordination outgrows human oversight. |
-| **[SmartLLMCost](https://github.com/SmartTasksOrg/sf-smartllmcost)** (this repository) | — | Apples-to-apples LLM cost & performance benchmark — cost per successful task, reproducible. |
-| [SmartSavant](https://github.com/SmartTasksOrg/sf-smartsavant) | — | A model-agnostic design council: stakeholder views and a juror merge per design-sprint phase, schema-checked adapter answers, exports (spec, stories, decision tree, trainset) and audits of council runs before anyone builds or trains from them. |
-
-```mermaid
-graph LR
-    IAIso(["IAIso standard"]):::std
-    subgraph SEC["Implement an IAIso section"]
-        direction TB
-        SmartPangolin["SmartPangolin<br/>§1 · Secure Sharing"]:::tool
-        SmartCheck["SmartCheck<br/>§2 · Verification"]:::tool
-        SmartSeal["SmartSeal<br/>§3 · Provenance"]:::tool
-        SmartPrompt["SmartPrompt<br/>§4 · Context"]:::tool
-        SmartRoute["SmartRoute<br/>§5 · Orchestration"]:::tool
-        SmartMoat["SmartMoat<br/>§6 · Workforce"]:::tool
-        SmartStandard["SmartStandard<br/>§7 · Standards"]:::tool
-        SmartSim["SmartSim<br/>§8 · Foresight"]:::tool
-        SmartFeed["SmartFeed<br/>§9 · Awareness"]:::tool
-    end
-    subgraph MORE["More Smart* tools"]
-        direction TB
-        SmartFabric["SmartFabric<br/>§0 · Fabric"]:::tool
-        SmartDelegate["SmartDelegate<br/>§10 · Delegation (working label)"]:::tool
-        SmartPolicyTranslator["SmartPolicyTranslator"]:::tool
-        SmartAgency["SmartAgency"]:::tool
-        SmartGate["SmartGate"]:::tool
-        SmartSwitch["SmartSwitch"]:::tool
-        SmartWatch["SmartWatch"]:::tool
-        SmartLLMCost["SmartLLMCost"]:::tool
-        SmartSavant["SmartSavant"]:::tool
-    end
-    SEC -. "implement" .-> IAIso
-    SmartFabric -. "labels itself" .-> IAIso
-    SmartDelegate -. "labels itself" .-> IAIso
-    SmartPolicyTranslator -. "writes policy files for" .-> IAIso
-    SmartAgency ==>|"depends on"| SmartFabric
-    classDef tool fill:#1c232d,stroke:#f5b83d,color:#efe9f5;
-    classDef std fill:#04121f,stroke:#46d6c8,color:#46d6c8;
-    style SmartLLMCost stroke-width:3px,stroke:#ff6b6b;
+```
+ ✓ imports out of the box
+ ✓ prices real token counts to dollars from a dated snapshot
+ ✓ symptom tests pass — same load priced across three endpoints
 ```
 
-Thick arrow: the package requires the other one in its `pyproject.toml`. Dashed arrow: what the tool's README states about IAIso. A tool with no thick arrow does not depend on any other family package; each one installs and runs on its own.
+## 🧩 The rest of the stack — this is one control; the family is the moat
 
-<!-- smart-family:end -->
+| the gap this package doesn't close alone | the sibling that does |
+|---|---|
+| route to the cheapest trusted model | **sf-smartroute** |
+| gate expensive runs | **sf-process-governor** |
+| roll up across the fleet | **sf-smartfabric** |
+
+Closure is a property of the **stack** (24 installable packages + `iaiso-layer0-governor`, the out-of-process Layer-0 enforcer) plus the infra you run (egress proxy, the hypervisor/KVM host) — not of any single package.
+
+Part of the IAIso / Smart family. Apache-2.0.
