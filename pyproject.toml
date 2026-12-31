@@ -27,6 +27,8 @@ dev = ["pytest>=7"]
 sf-smartllmcost = "sf_smartllmcost.cli:_entry"
 
 [project.urls]
+Funding = "https://smarttasks.cloud/open-source"
+"HITL merch" = "https://smarttasks.cloud/shop"
 Homepage = "https://github.com/SmartTasksOrg/sf-smartllmcost"
 Source = "https://github.com/SmartTasksOrg/sf-smartllmcost"
 Issues = "https://github.com/SmartTasksOrg/sf-smartllmcost/issues"
