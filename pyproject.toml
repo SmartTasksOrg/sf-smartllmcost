@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sf-smartllmcost"
-version = "0.1.1"
+dynamic = ["version"]   # single source: src/sf_smartllmcost/versioning.py
 description = "Apples-to-apples LLM cost & performance benchmark â€” cost per successful task, reproducible."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -32,6 +32,9 @@ Source = "https://github.com/SmartTasksOrg/sf-smartllmcost"
 Issues = "https://github.com/SmartTasksOrg/sf-smartllmcost/issues"
 Security = "https://github.com/SmartTasksOrg/sf-smartllmcost/security/policy"
 Changelog = "https://github.com/SmartTasksOrg/sf-smartllmcost/blob/master/CHANGELOG.md"
+[tool.setuptools.dynamic]
+version = { attr = "sf_smartllmcost.versioning.__version__" }
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
